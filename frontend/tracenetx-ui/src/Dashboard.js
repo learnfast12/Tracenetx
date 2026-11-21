@@ -55,7 +55,7 @@ function Dashboard() {
   );
 
   const structured = data.risk_data.some(r => r.role && r.role !== "MULE");
-  const lvl = r => (structured && ROLE_TIER[r.role]) || r.level;
+  const lvl = r => (structured && r.role !== "MULE" && ROLE_TIER[r.role]) || r.level;
 
   const riskDist = [
     { name: "Critical", value: data.risk_data.filter(r => lvl(r) === "CRITICAL").length, color: "#FF0000" },

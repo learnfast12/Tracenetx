@@ -1,3 +1,4 @@
+import os
 from fastapi import FastAPI, BackgroundTasks, UploadFile, File, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from graph import init_db, get_graph_data, get_account_details, init_db as reload_graph
@@ -42,9 +43,20 @@ app.include_router(soa_router)
 @app.get("/ml/model-info")
 def ml_model_info():
     """What the scoring model was trained on (transparency endpoint for judges)."""
-    if not getattr(ml_pipeline, "training_info", None):
-        ml_pipeline.train(None)
-    return ml_pipeline.training_info
+    if not getattr(ml_pipeline, "is_trained", False):
+        ml_pipeline.train(pd.read_csv(dataset_manager.get_active_path()))
+    fdf = getattr(ml_pipeline, "feature_df", None)
+    feats = list(getattr(ml_pipeline, "feature_names", None) or [])
+    return {
+        "trained": bool(ml_pipeline.is_trained),
+        "dataset": os.path.basename(str(dataset_manager.get_active_path())),
+        "accounts_scored": int(len(fdf)) if fdf is not None else None,
+        "n_features": len(feats),
+        "features": feats,
+        "models": ["XGBoost", "LightGBM", "Random Forest", "Isolation Forest"],
+        "explainability": "SHAP TreeExplainer on XGBoost",
+        "class_balancing": "SMOTE",
+    }
 
 
 @app.get("/benchmark")
@@ -137,7 +149,7 @@ for _exc in (ServiceUnavailable, SessionExpired, AuthError):
 @app.get("/health")
 def health():
     return {"status": "ok" if NEO4J_STATE["up"] else "degraded", "neo4j": NEO4J_STATE["up"],
-            "ml_trained": bool(getattr(ml_pipeline, "training_info", None)),
+            "ml_trained": bool(getattr(ml_pipeline, "is_trained", False)),
             "dataset": dataset_manager.get_active_id()}
 
 @app.get("/")

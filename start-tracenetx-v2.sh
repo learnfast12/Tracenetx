@@ -1,127 +1,38 @@
 #!/usr/bin/env bash
-set -euo pipefail
+# TraceNetX one-command launcher: Neo4j -> backend -> frontend -> open browser
 
-PROJECT_DIR="$HOME/Tracenetx"
-BACKEND_DIR="$PROJECT_DIR/backend"
-FRONTEND_DIR="$PROJECT_DIR/frontend/tracenetx-ui"
-NEO4J_CONTAINER="neo4j"
-BOLT_PORT=7687
-HTTP_PORT=7474
-BACKEND_PORT=8001
-FRONTEND_PORT=3002
-
-BACKEND_PID=""
-FRONTEND_PID=""
-
-cleanup() {
-    echo ""
-    echo "[*] Shutting down..."
-    [[ -n "$BACKEND_PID" ]] && kill "$BACKEND_PID" 2>/dev/null || true
-    [[ -n "$FRONTEND_PID" ]] && kill "$FRONTEND_PID" 2>/dev/null || true
-    exit 0
-}
-trap cleanup SIGINT SIGTERM
-
-echo "[1/4] Ensuring Neo4j container is up..."
-if [ "$(docker inspect -f '{{.State.Running}}' "$NEO4J_CONTAINER" 2>/dev/null)" != "true" ]; then
-    if docker ps -a --format '{{.Names}}' | grep -q "^${NEO4J_CONTAINER}$"; then
-        docker start "$NEO4J_CONTAINER" >/dev/null
-    else
-        echo "[!] No existing '$NEO4J_CONTAINER' container found. Creating one..."
-        docker run -d --name "$NEO4J_CONTAINER" \
-            -p ${HTTP_PORT}:7474 -p ${BOLT_PORT}:7687 \
-            -e NEO4J_AUTH=neo4j/password123 \
-            neo4j:latest >/dev/null
-    fi
+# 1. Neo4j: start existing container or create it
+if ! docker ps -a --format '{{.Names}}' | grep -qx neo4j; then
+  echo "[0] Creating Neo4j container..."
+  docker run -d --name neo4j --restart unless-stopped \
+    -p 7474:7474 -p 7687:7687 \
+    -e NEO4J_AUTH=neo4j/password123 \
+    -v neo4j_data:/data neo4j:5 >/dev/null
 else
-    echo "    Neo4j container already running."
+  docker start neo4j >/dev/null 2>&1
 fi
 
-echo "[2/4] Waiting for Neo4j bolt (${BOLT_PORT}) to accept connections..."
+# 2. Wait until Neo4j really answers queries (not just the port)
+echo "[0] Waiting for Neo4j to be ready..."
 for i in $(seq 1 60); do
-    if (echo > /dev/tcp/127.0.0.1/${BOLT_PORT}) >/dev/null 2>&1; then
-        echo "    Bolt port is open (attempt ${i})."
-        break
-    fi
-    if [ "$i" -eq 60 ]; then
-        echo "[X] Neo4j bolt port never came up after 60s. Aborting."
-        exit 1
-    fi
-    sleep 1
+  docker exec neo4j cypher-shell -u neo4j -p password123 "RETURN 1" >/dev/null 2>&1 \
+    && { echo "    Neo4j ready"; break; }
+  sleep 2
 done
 
-echo "    Waiting for Neo4j HTTP (${HTTP_PORT}) to respond..."
+# 3. Run the original script (backend + frontend)
+bash ~/start-tracenetx-v2.core.sh
+
+# 4. Wait for backend health and UI
+echo "[*] Waiting for backend + UI..."
 for i in $(seq 1 60); do
-    if curl -sf "http://localhost:${HTTP_PORT}" >/dev/null 2>&1; then
-        echo "    Neo4j HTTP is ready (attempt ${i})."
-        break
-    fi
-    if [ "$i" -eq 60 ]; then
-        echo "[X] Neo4j HTTP never responded after 60s. Aborting."
-        exit 1
-    fi
-    sleep 1
+  curl -sf http://localhost:8101/health >/dev/null 2>&1 \
+    && curl -sf -o /dev/null http://localhost:3002 2>&1 && break
+  sleep 2
 done
 
-echo "[3/4] Starting FastAPI backend on port ${BACKEND_PORT}..."
-cd "$BACKEND_DIR"
-source venv/bin/activate
-uvicorn main:app --reload --port ${BACKEND_PORT} > /tmp/tracenetx-backend.log 2>&1 &
-BACKEND_PID=$!
-deactivate
+curl -s http://localhost:8101/health; echo
 
-echo "    Waiting for backend /docs to respond..."
-for i in $(seq 1 60); do
-    if curl -sf "http://localhost:${BACKEND_PORT}/docs" >/dev/null 2>&1; then
-        echo "    Backend is ready (attempt ${i})."
-        break
-    fi
-    if ! kill -0 "$BACKEND_PID" 2>/dev/null; then
-        echo "[X] Backend process died. Check /tmp/tracenetx-backend.log"
-        exit 1
-    fi
-    if [ "$i" -eq 60 ]; then
-        echo "[X] Backend /docs never responded after 60s. Check /tmp/tracenetx-backend.log"
-        exit 1
-    fi
-    sleep 1
-done
-
-echo "[4/4] Starting React frontend on port ${FRONTEND_PORT}..."
-cd "$FRONTEND_DIR"
-PORT=${FRONTEND_PORT} BROWSER=none npm start > /tmp/tracenetx-frontend.log 2>&1 &
-FRONTEND_PID=$!
-
-echo "    Waiting for frontend to respond..."
-for i in $(seq 1 60); do
-    if curl -sf "http://localhost:${FRONTEND_PORT}" >/dev/null 2>&1; then
-        echo "    Frontend is ready (attempt ${i})."
-        break
-    fi
-    if ! kill -0 "$FRONTEND_PID" 2>/dev/null; then
-        echo "[X] Frontend process died. Check /tmp/tracenetx-frontend.log"
-        exit 1
-    fi
-    if [ "$i" -eq 60 ]; then
-        echo "[!] Frontend didn't respond after 60s, opening anyway..."
-        break
-    fi
-    sleep 1
-done
-
-echo "    Opening browser tabs..."
-xdg-open "http://localhost:${FRONTEND_PORT}" >/dev/null 2>&1 &
-xdg-open "http://localhost:${BACKEND_PORT}/docs" >/dev/null 2>&1 &
-
-echo ""
-echo "============================================"
-echo " TraceNetX v2.0 is up"
-echo "   Neo4j Browser : http://localhost:${HTTP_PORT}"
-echo "   Backend /docs : http://localhost:${BACKEND_PORT}/docs"
-echo "   Frontend      : http://localhost:${FRONTEND_PORT}"
-echo " Logs: /tmp/tracenetx-backend.log, /tmp/tracenetx-frontend.log"
-echo " Press Ctrl+C to stop backend + frontend (Neo4j container stays up)"
-echo "============================================"
-echo ""
-
-wait "$BACKEND_PID" "$FRONTEND_PID"
+# 5. Open browser
+(xdg-open http://localhost:3002 >/dev/null 2>&1 || firefox http://localhost:3002 >/dev/null 2>&1 &) 
+echo "🌐 Opened http://localhost:3002"

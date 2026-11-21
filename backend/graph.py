@@ -8,26 +8,24 @@ driver = GraphDatabase.driver(URI, auth=AUTH)
 
 def init_db(csv_path="transactions.csv"):
     df = pd.read_csv(csv_path)
+    if "transfer_type" not in df.columns:
+        df["transfer_type"] = "DIGITAL"
+    rows = [dict(sender=r["sender_id"], receiver=r["receiver_id"], amount=float(r["amount"]),
+                 timestamp=r["timestamp"], ip=r["sender_ip"], phone=str(r["sender_phone"]),
+                 city=r["sender_city"], case_id=r["case_id"], transfer_type=r["transfer_type"])
+            for _, r in df.iterrows()]
+    q = """
+        UNWIND $rows AS row
+        MERGE (s:Account {id: row.sender})
+        MERGE (r:Account {id: row.receiver})
+        CREATE (s)-[:TRANSFER {amount: row.amount, timestamp: row.timestamp,
+                sender_ip: row.ip, sender_phone: row.phone, sender_city: row.city,
+                case_id: row.case_id, transfer_type: row.transfer_type}]->(r)
+    """
     with driver.session() as session:
         session.run("MATCH (n) DETACH DELETE n")
-        for _, row in df.iterrows():
-            session.run("""
-                MERGE (s:Account {id: $sender})
-                MERGE (r:Account {id: $receiver})
-                CREATE (s)-[:TRANSFER {
-                    amount: $amount,
-                    timestamp: $timestamp,
-                    sender_ip: $ip,
-                    sender_phone: $phone,
-                    sender_city: $city,
-                    case_id: $case_id,
-                    transfer_type: $transfer_type
-                }]->(r)
-            """, sender=row["sender_id"], receiver=row["receiver_id"],
-                 amount=float(row["amount"]), timestamp=row["timestamp"],
-                 ip=row["sender_ip"], phone=str(row["sender_phone"]),
-                 city=row["sender_city"], case_id=row["case_id"],
-                 transfer_type=row.get("transfer_type", "DIGITAL"))
+        for i in range(0, len(rows), 1000):
+            session.run(q, rows=rows[i:i + 1000])
 
 def get_graph_data(case_id=None):
     from ml_pipeline import ml_pipeline
