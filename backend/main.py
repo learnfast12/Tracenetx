@@ -201,7 +201,17 @@ def complaint_block(account_id: str) -> dict:
 
 @app.get("/account/{account_id}")
 def get_account(account_id: str):
-    details = get_account_details(account_id)
+    # Read from the active CSV (same source as the map), not Neo4j
+    tx = pd.read_csv(dataset_manager.get_active_path()).fillna("")
+    cols = {"amount": "amount", "timestamp": "timestamp", "sender_ip": "ip", "sender_city": "city"}
+    def rows(match_col, other_col, label):
+        part = tx[tx[match_col] == account_id]
+        return part[[other_col, *cols]].rename(columns={other_col: label, **cols}).to_dict("records")
+    incoming = rows("receiver_id", "sender_id", "sender")
+    outgoing = rows("sender_id", "receiver_id", "receiver")
+    details = {"id": account_id, "incoming": incoming, "outgoing": outgoing,
+               "total_incoming": sum(r["amount"] for r in incoming),
+               "total_outgoing": sum(r["amount"] for r in outgoing)}
     # Use ML score if available
     df = pd.read_csv(dataset_manager.get_active_path())
     ml_results = ml_pipeline.predict(df)
