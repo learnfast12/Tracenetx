@@ -16,7 +16,7 @@
 [![Docker](https://img.shields.io/badge/Docker-ready-2496ED?logo=docker&logoColor=white)](backend/Dockerfile)
 [![Tests](https://img.shields.io/badge/tests-pytest-0A9EDC?logo=pytest&logoColor=white)](backend/tests/test_core.py)
 
-**[🔴 Live Demo](https://tracenetx-ten.vercel.app)** · **[📄 Research Paper](docs/ShieldNetX_TraceNetX_Research_Paper.docx)** · **[📐 Architecture PDF](docs/tracenetx.pdf)** · **[🎬 3-Minute Demo Script](DEMO.md)**
+**[🔴 Live Demo](https://tracenetx-ten.vercel.app)** · **[📄 Research Paper](docs/TraceNetX_Research_Paper.docx)** · **[📐 Architecture PDF](docs/tracenetx.pdf)** · **[🎬 3-Minute Demo Script](DEMO.md)**
 
 **Built solo by Shravan Khanal · Sri Sairam Engineering College, Chennai**
 RedShield 25-Hour Hackathon — 🥈 Runner-up (v1) · Bank of India CyberShield 2026 dataset validated
