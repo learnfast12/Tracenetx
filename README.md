@@ -15,6 +15,38 @@ from the first-hop mule an NCRP complaint names, to the collector no victim ever
 | Graph investigation | Neo4j Spider Map, structural roles (dealer, hawala, shell, recruiter) — never read from account names | `graph*.py`, `roles.py` |
 | Investigation dashboard | Prioritised leads (ML + complaints + baseline, every sub-score shown), per-account timeline, printable incident report, evidence package | `investigation.py`, `timeline.py`, `report.py` |
 
+## How it uses Relate
+
+**TraceNetX Case File: trace fraud to the dealer.** Pick an account and get its complaints, the money trails to the dealer, linked victims, shared IPs and past investigator notes.
+
+**Use case:** one complaint names one first-hop mule. What matters is the relationships behind it: who paid whom, in what time order, which other victims' accounts feed the same dealer, and what was already noted about any account on the way.
+
+**Mode: single file** (`data/tracenetx.rl`).
+
+**Why this mode:** a single file keeps the whole case graph portable. Judges can clone the repo and inspect the money trail without running a database server, and an investigator can hand over a case as one file.
+
+**What the graph models:**
+
+- `(:Account {id, role})-[:TRANSFER {amount, at, channel}]->(:Account)`
+- `(:Victim)-[:FILED]->(:Complaint)-[:NAMES]->(:Account)`
+- `(:Account)-[:USED]->(:IP)`
+- `(:Note {text, at})-[:ABOUT]->(:Account)`: investigator memory, recalled in every case whose trails pass through that account
+
+Roles are derived from graph structure (`backend/roles.py`), never from account names. All data is synthetic.
+
+**Setup and run** (Case File only, no Neo4j needed; from the repo root, Python 3):
+
+```bash
+python3 -m venv .venv && . .venv/bin/activate
+pip install relate-db==1.5.0 pandas fastapi python-multipart
+python backend/case_file.py ACC_4521          # print a case from the committed store
+python backend/case_file.py --build           # optional: rebuild the store (drops saved notes)
+```
+
+In the full app (below), click an account, then **Open Case File**, or visit `http://localhost:8001/case/ACC_4521`.
+
+**Where the data lives:** `data/tracenetx.rl`, built from `backend/transactions.csv` and `backend/complaints.csv`. The code is in `backend/case_file.py`. The Case File uses this demo data and does not follow datasets uploaded in the app. The older Spider Map and graph views still use Neo4j.
+
 ## Run it
 
 ```bash

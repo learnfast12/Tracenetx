@@ -87,6 +87,12 @@ function Sidebar({ selectedNode }) {
         </div>
       </div>
 
+      <a href={`${process.env.REACT_APP_API_URL}/case/${account?.id}`} target="_blank" rel="noreferrer" style={{
+        display: "block", marginBottom: 16, padding: "10px 14px", textAlign: "center",
+        border: "1px solid #d4a017", borderRadius: 8, color: "#d4a017", fontSize: 12,
+        fontWeight: "bold", textDecoration: "none"
+      }}>📁 Open Case File</a>
+
       {/* Victim complaints */}
       {cCount > 0 && (
         <div style={{

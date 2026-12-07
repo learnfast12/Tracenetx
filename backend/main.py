@@ -38,6 +38,8 @@ app.include_router(timeline_router)
 app.include_router(report_router)
 from soa_api import router as soa_router  # noqa: E402
 app.include_router(soa_router)
+from case_file import router as case_router  # noqa: E402
+app.include_router(case_router)
 
 
 @app.get("/ml/model-info")

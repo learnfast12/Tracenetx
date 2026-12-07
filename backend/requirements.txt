@@ -44,3 +44,4 @@ uvloop==0.22.1
 watchfiles==1.2.0
 websockets==17.0.1
 xgboost==3.4.1
+relate-db==1.5.0
