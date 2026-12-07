@@ -18,7 +18,7 @@
 
 **[🔴 Live Demo](https://tracenetx-ten.vercel.app)** · **[📄 Research Paper](docs/ShieldNetX_TraceNetX_Research_Paper.docx)** · **[📐 Architecture PDF](docs/tracenetx.pdf)** · **[🎬 3-Minute Demo Script](DEMO.md)**
 
-**Team OMEGA 404 · Sri Sairam Engineering College, Chennai**
+**Built solo by Shravan Khanal · Sri Sairam Engineering College, Chennai**
 RedShield 25-Hour Hackathon — 🥈 Runner-up (v1) · Bank of India CyberShield 2026 dataset validated
 
 </div>
@@ -83,7 +83,7 @@ In the full app (below), click an account, then **Open Case File**, or visit `ht
 19. [Design Principles](#19-design-principles)
 20. [Limitations & Honest Disclosure](#20-limitations--honest-disclosure)
 21. [Roadmap](#21-roadmap)
-22. [Team](#22-team)
+22. [Author](#22-author)
 
 ---
 
@@ -560,15 +560,10 @@ The suite encodes the platform's invariants:
 - [ ] Case-management integration (verdict feedback → active learning)
 - [ ] CI pipeline (tests + lint) and container compose file
 
-## 22. Team
+## 22. Author
 
-**Team OMEGA 404** — Sri Sairam Engineering College, Chennai · OWASP Sri Sairam
-
-| | |
-|---|---|
-| **Shravan Khanal** | Lead · ML, backend, graph intelligence |
-| **Rithwik** | Team member |
-| **Kirthik** | Team member |
+**Shravan Khanal** — solo build: ML, backend, graph intelligence, Relate Case File and frontend.
+B.E. CSE (Cybersecurity), Sri Sairam Engineering College, Chennai · OWASP Sri Sairam · GitHub [`learnfast12`](https://github.com/learnfast12)
 
 <div align="center">
 
